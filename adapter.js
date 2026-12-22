@@ -41,7 +41,44 @@ async function lease(ref, opt) {
     });
   } catch (e) { return { acquired: false }; }
 }
+/* Penomoran surat atomik tanpa penghitung bersama: setiap nomor "diklaim" dengan dokumen sendiri.
+   Satu transaksi mengklaim nomor, mencatat nomor surat (anti ganda), dan membuat surat.
+   Jika nomor sudah diklaim orang lain, otomatis lanjut ke nomor berikutnya sehingga banyak guru
+   dapat menyimpan serentak tanpa saling menghalangi. */
+async function numberLetter(o) {
+  let n = (o.base || 0) + 1, last = null, fails = 0, dupTry = 0;
+  for (let guard = 0; guard < 120; guard++) {
+    const d = o.build(n);
+    if (o.taken && o.taken(d.nomor)) { n++; continue; }
+    const cref = F.doc(fs, 'kunci', 'n-' + o.year + '-' + n);
+    const rref = F.doc(fs, 'kunci', 'no-' + encodeURIComponent(d.nomor));
+    const nref = F.doc(F.collection(fs, 'keluar'));
+    try {
+      const res = await F.runTransaction(fs, async t => {
+        if ((await t.get(cref)).exists()) return { taken: true };
+        if ((await t.get(rref)).exists()) return { maybeDup: true };
+        t.set(cref, { t: Date.now() });
+        t.set(rref, { id: nref.id, t: Date.now() });
+        t.set(nref, d);
+        return { n: n, id: nref.id, d: d };
+      });
+      if (res.taken) { n++; dupTry = 0; continue; }
+      if (res.maybeDup) {
+        if (++dupTry > 2) { const e = new Error('Nomor surat sudah ada: ' + d.nomor); e.code = 'dup'; throw e; }
+        await new Promise(r => setTimeout(r, 150)); continue;
+      }
+      return res;
+    } catch (e) {
+      if (e.code === 'dup' || e.code === 'permission-denied') throw e;
+      last = e;
+      if (++fails > 6) throw e;
+      await new Promise(r => setTimeout(r, 200 + Math.random() * 400 * fails));
+    }
+  }
+  throw last || new Error('Gagal mendapatkan nomor surat');
+}
 const dbA = {
+  numberLetter,
   collection: n => mkQuery(F.collection(fs, n), true),
   doc: p => {
     const r = F.doc(fs, ...p.split('/'));
@@ -79,7 +116,7 @@ function boot(u, me) {
   window.claude = { use: async n => ({ user: userA, db: dbA, downloads: dlA })[n] };
   $('#login').style.display = 'none';
   document.body.classList.add('in');
-  const s = document.createElement('script'); s.src = 'app.js?v=6'; document.body.appendChild(s);
+  const s = document.createElement('script'); s.src = 'app.js?v=7'; document.body.appendChild(s);
 }
 A.onAuthStateChanged(auth, async u => {
   if (!u) { document.body.classList.remove('in'); $('#login').style.display = 'flex'; return; }

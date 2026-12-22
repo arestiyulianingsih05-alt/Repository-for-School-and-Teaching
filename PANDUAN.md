@@ -78,6 +78,11 @@ Domain sendiri (mis. `sim.sekolah.sch.id`): Netlify → **Domain management → 
 - **Leger Nilai**: gabungan nilai akhir semua mata pelajaran satu kelas (jumlah, rata-rata, peringkat, KKM berwarna merah), dapat diunduh sebagai Excel dan Word.
 - **Pemantauan** (kepala sekolah dan admin): kehadiran per kelas pada tanggal tertentu, guru yang belum mengisi agenda atau presensi, dan siswa dengan alpa berulang. Tidak ada perubahan aturan Firestore untuk fitur ini.
 
+## 9e. Pembaruan v8
+- **Nomor surat keluar** kini tahan dibuka serentak oleh banyak guru (penomoran atomik dan anti ganda).
+- **Kehadiran Guru** (tab baru): admin dan kepala sekolah mengisi status harian guru (Hadir, Terlambat, Izin, Sakit, Cuti, Dinas Luar, Tanpa Keterangan); guru melihat catatannya sendiri.
+- PENTING: tempel ulang isi `firestore.rules` ke tab Rules Firestore lalu Publish agar kehadiran guru dapat disimpan oleh kepala sekolah.
+
 ## 10. Merawat jangka panjang
 - **Backup**: menu *Backup & Riwayat* → unduh JSON setiap akhir semester; simpan di Google Drive/flashdisk.
 - **Memperbarui aplikasi**: ganti berkas, seret ulang folder ke Netlify (**Deploys → drag and drop**). Naikkan angka `?v=1` pada `adapter.js` dan nama cache `sim-v1` di `sw.js` agar HP guru memuat versi baru.

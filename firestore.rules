@@ -6,6 +6,7 @@ service cloud.firestore {
     function role()    { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role; }
     function isAdmin() { return reg() && role() == 'admin'; }
     function isStaff() { return reg() && (role() == 'admin' || role() == 'guru'); }
+    function isLead()  { return reg() && (role() == 'admin' || role() == 'kepsek'); }
 
     // Setiap orang boleh membaca dokumen akunnya sendiri (untuk cek pendaftaran)
     match /users/{id} {
@@ -25,16 +26,18 @@ service cloud.firestore {
       allow write: if isAdmin();
       // Guru: tambah data milik sendiri pada menu yang diizinkan
       allow create: if isStaff()
-        && col in ['rm','karya','nilai','guruwali','prestasi','masuk','keluar','sarpras','pinjam','dokumentasi']
+        && col in ['rm','karya','nilai','guruwali','prestasi','masuk','keluar','sarpras','pinjam','dokumentasi','agendaguru']
         && request.resource.data.owner == request.auth.uid;
       // Guru: ubah hanya data miliknya (tidak boleh menghapus)
       allow update: if isStaff()
-        && col in ['rm','karya','nilai','guruwali','prestasi','masuk','keluar','sarpras','pinjam','dokumentasi']
+        && col in ['rm','karya','nilai','guruwali','prestasi','masuk','keluar','sarpras','pinjam','dokumentasi','agendaguru']
         && resource.data.owner == request.auth.uid
         && request.resource.data.owner == resource.data.owner;
       // Presensi, kunci nomor surat, riwayat, pemberitahuan: guru boleh mengisi
       // (Jadwal, SK Sekolah, dan Piket hanya bisa diubah admin)
       allow create, update: if isStaff() && col in ['presensi','kunci','log','notif','nilaikelas'];
+      // Kehadiran guru: diisi admin dan kepala sekolah
+      allow create, update: if isLead() && col == 'kehadiranguru';
     }
   }
 }
